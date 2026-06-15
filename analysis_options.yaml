@@ -1,0 +1,12 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - main_dart.dart
+    - models.dart
+    - services.dart
+    - widgets.dart
+    - splash_menu.dart
+    - mari_belajar.dart
+    - jom_bermain.dart
+    - dunia_saya_profil_kredit.dart

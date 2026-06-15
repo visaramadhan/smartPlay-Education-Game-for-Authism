@@ -1,0 +1,36 @@
+name: smartplay
+description: SmartPlay - Aplikasi Pembelajaran Interaktif untuk Kanak-kanak Autisme
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.1
+  shared_preferences: ^2.2.2
+  audioplayers: ^5.2.1
+  flutter_animate: ^4.5.0
+  google_fonts: ^6.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/images/haiwan/
+    - assets/images/makanan/
+    - assets/images/emosi/
+    - assets/images/coloring/
+    - assets/icons/
+    - assets/audio/
+    - assets/audio/haiwan/
+    - assets/audio/makanan/
+    - assets/audio/emosi/
