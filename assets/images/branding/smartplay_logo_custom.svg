@@ -1,0 +1,24 @@
+<svg width="1024" height="768" viewBox="0 0 1024 768" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bubbleFill" x1="295" y1="110" x2="590" y2="360" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6D7DE"/>
+      <stop offset="1" stop-color="#F1C1D0"/>
+    </linearGradient>
+    <linearGradient id="puzzleFill" x1="492" y1="118" x2="690" y2="322" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BFD2E5"/>
+      <stop offset="1" stop-color="#97B5D3"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <path d="M313 335C281 302 262 258 262 210C262 107 345 24 448 24C513 24 570 57 603 108C620 103 639 100 659 100C763 100 848 185 848 289C848 392 763 476 659 476H455L373 544L386 453C359 429 334 397 313 335Z" fill="url(#bubbleFill)" stroke="#23419A" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M549 110C570 110 587 127 587 148V164C587 180 600 193 616 193H631C651 193 668 209 668 230V302C668 323 651 340 631 340H601C586 340 573 352 573 368V386C573 406 557 423 536 423H466C446 423 429 406 429 386V368C429 352 416 340 401 340H373C352 340 336 323 336 302V230C336 209 352 193 373 193H401C416 193 429 180 429 164V148C429 127 446 110 466 110H549Z" fill="url(#puzzleFill)" stroke="#23419A" stroke-width="12"/>
+    <circle cx="429" cy="229" r="25" fill="#B6CAE0" stroke="#23419A" stroke-width="12"/>
+    <circle cx="573" cy="342" r="25" fill="#B6CAE0" stroke="#23419A" stroke-width="12"/>
+    <circle cx="665" cy="229" r="25" fill="white" stroke="#23419A" stroke-width="12"/>
+    <circle cx="520" cy="110" r="25" fill="#B6CAE0" stroke="#23419A" stroke-width="12"/>
+  </g>
+  <g>
+    <text x="84" y="650" font-size="124" font-weight="800" font-family="Nunito, Arial, sans-serif" fill="#23419A">Smart</text>
+    <text x="548" y="650" font-size="124" font-weight="800" font-family="Nunito, Arial, sans-serif" fill="#F79AB5">Play</text>
+  </g>
+</svg>

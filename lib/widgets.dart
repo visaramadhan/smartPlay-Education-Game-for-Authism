@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/constants/app_icons.dart';
+import 'core/constants/app_palette.dart';
 import 'services.dart';
 
 class BackToMenuButton extends StatelessWidget {
@@ -30,7 +31,7 @@ class BackToMenuButton extends StatelessWidget {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF7EC8E3),
+            backgroundColor: AppPalette.brandBrown,
             foregroundColor: Colors.white,
             minimumSize: const Size(double.infinity, 56),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -137,7 +138,7 @@ class _FlashCardState extends State<FlashCard>
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF1F2937),
+                  color: AppPalette.charcoalBlack,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -148,7 +149,7 @@ class _FlashCardState extends State<FlashCard>
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w400,
-                    color: Color(0xFF6B7280),
+                    color: AppPalette.darkTaupe,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -156,7 +157,7 @@ class _FlashCardState extends State<FlashCard>
               const SizedBox(height: 8),
               const Icon(
                 AppIcons.speaker,
-                color: Color(0xFF7EC8E3),
+                color: AppPalette.brandBrown,
                 size: 32,
               ),
             ],
@@ -179,7 +180,7 @@ class StarRating extends StatelessWidget {
       children: List.generate(5, (i) {
         return Icon(
           i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
-          color: i < stars ? const Color(0xFFFFD97D) : Colors.grey,
+          color: i < stars ? AppPalette.terracotta : Colors.grey,
           size: 48,
         );
       }),

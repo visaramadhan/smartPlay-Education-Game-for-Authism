@@ -4,14 +4,18 @@ import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class AudioService {
+class AudioService extends ChangeNotifier {
   final AudioPlayer _voice = AudioPlayer();
   final AudioPlayer _sfx = AudioPlayer();
   final AudioPlayer _bgm = AudioPlayer();
+  final FlutterTts _tts = FlutterTts();
   bool _bgmStarted = false;
+  bool _ttsConfigured = false;
+  bool _isMuted = false;
   final Map<String, Uint8List> _assetBytesCache = {};
 
   static const String click = 'assets/audio/effects/click.wav';
@@ -42,6 +46,62 @@ class AudioService {
     debugPrint('AudioService $action failed: $error');
   }
 
+  bool get isMuted => _isMuted;
+
+  Future<void> _selectBestMalayVoice() async {
+    try {
+      final dynamic rawVoices = await _tts.getVoices;
+      if (rawVoices is! List) return;
+
+      Map<String, dynamic>? bestVoice;
+      for (final voice in rawVoices) {
+        if (voice is! Map) continue;
+        final normalized = voice.map(
+          (key, value) => MapEntry(key.toString(), value),
+        );
+        final name = (normalized['name'] ?? '').toString().toLowerCase();
+        final locale = (normalized['locale'] ?? '').toString().toLowerCase();
+
+        final isMalayLocale = locale.contains('ms-my') ||
+            locale == 'ms' ||
+            locale.startsWith('ms_');
+        final isMalayName = name.contains('malay') ||
+            name.contains('melayu') ||
+            name.contains('bahasa malaysia') ||
+            name.contains('bahasa melayu');
+
+        if (!isMalayLocale && !isMalayName) continue;
+
+        bestVoice = normalized;
+        if (locale.contains('ms-my')) break;
+      }
+
+      if (bestVoice != null) {
+        await _tts.setVoice({
+          'name': (bestVoice['name'] ?? '').toString(),
+          'locale': (bestVoice['locale'] ?? 'ms-MY').toString(),
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _configureTts() async {
+    if (_ttsConfigured) return;
+    _ttsConfigured = true;
+    try {
+      await _tts.setLanguage('ms-MY');
+      await _selectBestMalayVoice();
+    } catch (_) {
+      try {
+        await _tts.setLanguage('en-US');
+      } catch (_) {}
+    }
+    await _tts.setPitch(1.0);
+    await _tts.setSpeechRate(kIsWeb ? 0.48 : 0.42);
+    await _tts.setVolume(1.0);
+    await _tts.awaitSpeakCompletion(true);
+  }
+
   Future<Uint8List?> _loadAssetBytes(String assetKey) async {
     final cached = _assetBytesCache[assetKey];
     if (cached != null) return cached;
@@ -65,10 +125,36 @@ class AudioService {
   }
 
   Future<void> play(String assetPath) async {
+    if (_isMuted) return;
     await playVoice(assetPath);
   }
 
+  Future<void> speakText(String text) async {
+    if (_isMuted) return;
+    final cleaned = text.trim();
+    if (cleaned.isEmpty) return;
+    try {
+      await _configureTts();
+      await _ensureBackgroundStarted();
+      await _voice.stop();
+      await _tts.stop();
+      await _tts.speak(cleaned);
+    } catch (e) {
+      _logError('speakText($cleaned)', e);
+    }
+  }
+
+  Future<void> speakLines(List<String> lines) async {
+    final cleaned = lines
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .join(' ');
+    if (cleaned.isEmpty) return;
+    await speakText(cleaned);
+  }
+
   Future<void> playVoice(String assetPath) async {
+    if (_isMuted) return;
     if (assetPath.trim().isEmpty) return;
     try {
       await _voice.stop();
@@ -90,6 +176,7 @@ class AudioService {
   }
 
   Future<void> _playSfxInternal(String assetPath) async {
+    if (_isMuted) return;
     if (assetPath.trim().isEmpty) return;
     try {
       await _sfx.stop();
@@ -111,6 +198,7 @@ class AudioService {
   }
 
   Future<void> _ensureBackgroundStarted() async {
+    if (_isMuted) return;
     if (_bgmStarted) return;
     _bgmStarted = true;
     try {
@@ -135,6 +223,10 @@ class AudioService {
   Future<void> playSfx(String assetPath) async {
     await _ensureBackgroundStarted();
     await _playSfxInternal(assetPath);
+  }
+
+  Future<void> startBackgroundMusic() async {
+    await _ensureBackgroundStarted();
   }
 
   Future<void> playClick() async {
@@ -165,13 +257,32 @@ class AudioService {
     await _voice.stop();
     await _sfx.stop();
     await _bgm.stop();
+    await _tts.stop();
     _bgmStarted = false;
   }
 
+  Future<void> setMuted(bool value) async {
+    if (_isMuted == value) return;
+    _isMuted = value;
+    if (_isMuted) {
+      await stop();
+    } else {
+      await _ensureBackgroundStarted();
+    }
+    notifyListeners();
+  }
+
+  Future<void> toggleMuted() async {
+    await setMuted(!_isMuted);
+  }
+
+  @override
   void dispose() {
+    _tts.stop();
     _voice.dispose();
     _sfx.dispose();
     _bgm.dispose();
+    super.dispose();
   }
 }
 
@@ -420,6 +531,7 @@ class PrefsService extends ChangeNotifier {
   static const _keyLoggedIn = 'is_logged_in';
 
   final Completer<void> _readyCompleter = Completer<void>();
+  static const bool _useLocalAuthOnly = true;
   ApiService? _apiService;
 
   int _balloonScore = 0;
@@ -453,7 +565,7 @@ class PrefsService extends ChangeNotifier {
 
   void attachApi(ApiService apiService) {
     _apiService = apiService;
-    if (_isLoggedIn) {
+    if (!_useLocalAuthOnly && _isLoggedIn) {
       unawaited(refreshRemoteData());
     }
   }
@@ -464,8 +576,27 @@ class PrefsService extends ChangeNotifier {
     required String password,
     required int age,
   }) async {
-    if (_apiService == null) {
-      return 'Server belum terhubung.';
+    final cleanedName = name.trim();
+    final cleanedEmail = email.trim();
+    if (cleanedName.isEmpty ||
+        cleanedEmail.isEmpty ||
+        password.trim().isEmpty ||
+        age < 1) {
+      return 'Sila isi semua field terlebih dahulu.';
+    }
+
+    if (_useLocalAuthOnly) {
+      _setBusy(true);
+      try {
+        await _applyLocalSession(
+          name: cleanedName,
+          email: cleanedEmail,
+          age: age,
+        );
+        return null;
+      } finally {
+        _setBusy(false);
+      }
     }
 
     _setBusy(true);
@@ -486,10 +617,26 @@ class PrefsService extends ChangeNotifier {
     }
   }
 
-  Future<String?> loginUser({
-    required String email,
-    required String password,
-  }) async {
+  Future<String?> loginUser({required String name}) async {
+    final cleanedName = name.trim();
+    if (cleanedName.isEmpty) {
+      return 'Sila isi nama terlebih dahulu.';
+    }
+
+    if (_useLocalAuthOnly) {
+      _setBusy(true);
+      try {
+        await _applyLocalSession(
+          name: cleanedName,
+          email: '',
+          age: _userAge,
+        );
+        return null;
+      } finally {
+        _setBusy(false);
+      }
+    }
+
     if (_apiService == null) {
       return 'Server belum terhubung.';
     }
@@ -497,8 +644,8 @@ class PrefsService extends ChangeNotifier {
     _setBusy(true);
     try {
       final session = await _apiService!.login(
-        email: email,
-        password: password,
+        email: cleanedName,
+        password: '',
       );
       await _applySession(session);
       await refreshRemoteData();
@@ -537,7 +684,10 @@ class PrefsService extends ChangeNotifier {
     final cleanedName = name.trim().isEmpty ? 'Adik' : name.trim();
     final cleanedAge = age.clamp(1, 99);
 
-    if (_isLoggedIn && _apiService != null && _userId.isNotEmpty) {
+    if (!_useLocalAuthOnly &&
+        _isLoggedIn &&
+        _apiService != null &&
+        _userId.isNotEmpty) {
       final session = await _apiService!.updateProfile(
         userId: _userId,
         name: cleanedName,
@@ -581,6 +731,7 @@ class PrefsService extends ChangeNotifier {
   }
 
   Future<void> refreshRemoteData() async {
+    if (_useLocalAuthOnly) return;
     if (!_isLoggedIn || _apiService == null || _userId.isEmpty) return;
     try {
       final history = await _apiService!.fetchActivities(_userId);
@@ -637,7 +788,10 @@ class PrefsService extends ChangeNotifier {
     _treasureScore = 0;
     await _persistState();
 
-    if (_isLoggedIn && _apiService != null && _userId.isNotEmpty) {
+    if (!_useLocalAuthOnly &&
+        _isLoggedIn &&
+        _apiService != null &&
+        _userId.isNotEmpty) {
       final summary = await _apiService!.resetScores(_userId);
       _applyScoreSummary(summary);
       await refreshRemoteData();
@@ -653,6 +807,7 @@ class PrefsService extends ChangeNotifier {
     required int score,
     required int maxScore,
   }) async {
+    if (_useLocalAuthOnly) return;
     if (!_isLoggedIn || _apiService == null || _userId.isEmpty) return;
 
     try {
@@ -680,6 +835,21 @@ class PrefsService extends ChangeNotifier {
     if (persistScores) {
       _applyScoreSummary(session.scores);
     }
+    await _persistState();
+    notifyListeners();
+  }
+
+  Future<void> _applyLocalSession({
+    required String name,
+    required String email,
+    required int age,
+  }) async {
+    _userId = 'local-user';
+    _userName = name.trim().isEmpty ? 'Adik' : name.trim();
+    _userEmail = email.trim();
+    _userAge = age.clamp(1, 99);
+    _isLoggedIn = true;
+    _activityHistory = const [];
     await _persistState();
     notifyListeners();
   }
